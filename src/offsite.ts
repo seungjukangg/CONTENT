@@ -256,7 +256,7 @@ export function analyze(p: OffsiteProject, runs: OffsiteRun[]): Analysis {
       const ext = allCits.filter((c) => ['언론(Earned)', '리뷰·판매(Third-party)', '커뮤니티·영상(UGC)', '위키(지식베이스)'].includes(c.category)).length;
       findings.push({
         level: 'high', area: '오프사이트 GEO',
-        text: `${strongComp.map((c) => `${c.name} ${pct(c.rate.p)}`).join(', ')}가 자사(${pct(brand.p)})보다 자주 언급됨. 전체 인용의 ${pct(total ? ext / total : 0)}가 외부 출처 → 아래 "공략 우선순위 도메인"에서 존재감 확보`,
+        text: `${strongComp.map((c) => `${c.name} ${pct(c.rate.p)}`).join(', ')}가 자사(${pct(brand.p)})보다 자주 언급됨. 전체 인용의 ${pct(total ? ext / total : 0)}가 외부 출처 → 아래 "공략 우선순위 도메인"에서 노출 확보`,
       });
     }
     if (total && video / total >= 0.15) {

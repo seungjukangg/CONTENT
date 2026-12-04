@@ -1,5 +1,5 @@
 /**
- * 오프사이트 GEO — 외부 출처 존재감 진단 결과 타입 (서버·화면 공통)
+ * 오프사이트 GEO — 외부 출처 점유율 진단 결과 타입 (서버·화면 공통)
  */
 
 export interface YoutubeVideo { id: string; title: string; channel: string; views: number; long: boolean; official: boolean; publishedAt: string }
