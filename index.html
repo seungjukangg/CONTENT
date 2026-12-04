@@ -24,31 +24,34 @@
               display: ['"Inter Tight"', 'GmarketSans', 'sans-serif'],
             },
             colors: {
-              ink: '#1A1A1A',      // 본문 진한 글자
-              ink2: '#3A3A3A',     // 본문 보조 글자
-              sub: '#5E5E5E',      // 설명 글자
-              mute: '#8A8A8A',     // 흐린 글자
-              faint: '#ABABAB',    // 가장 흐린 글자
-              line: '#DEDEDE',     // 테두리·구분선
-              paper: '#F6F6F6',    // 페이지 배경
-              paper2: '#EEEEEE',   // 강조 배경
-              brand: '#E8358A',    // 주황 포인트
-              'brand-soft': '#FDEAF3',
-              navy: '#1C1A3A',     // 주요 버튼
-              navy2: '#2E2A57',
-              night: '#000000',    // 첫 화면 검은 배경
+              // 다크 모드: 이름은 그대로 두고 값만 바꿈 (ink = 가장 밝은 글자)
+              ink: '#F5F5F5',      // 본문 글자 (흰색)
+              ink2: '#D6D6D6',     // 본문 보조 글자
+              sub: '#A8A8A8',      // 설명 글자
+              mute: '#8C8C8C',     // 흐린 글자
+              faint: '#6E6E6E',    // 가장 흐린 글자
+              line: '#2C2C2C',     // 테두리·구분선
+              paper: '#121212',    // 입력칸·박스 배경
+              paper2: '#1C1C1C',   // 강조 배경
+              brand: '#E8358A',    // 핑크 포인트
+              'brand-soft': '#3A0F24',
+              navy: '#E8358A',     // 주요 버튼 (핑크)
+              navy2: '#C9206F',    // 주요 버튼 마우스 올렸을 때
+              night: '#000000',    // 전체 배경
             },
           },
         },
       };
     </script>
     <style>
+      html { color-scheme: dark; background: #000; }
+      ::selection { background: #E8358A; color: #fff; }
       body { font-family: GmarketSans, system-ui, sans-serif; font-weight: 500; -webkit-font-smoothing: antialiased; letter-spacing: -0.02em; line-height: 1.55; }
       b, strong, h1, h2, h3, th { font-weight: 700; }
       details > summary::-webkit-details-marker { display: none; }
     </style>
   </head>
-  <body class="bg-white text-ink">
+  <body class="bg-night text-ink">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

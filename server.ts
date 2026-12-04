@@ -8,6 +8,7 @@ import multer from 'multer';
 import os from 'os';
 import path from 'path';
 import fs from 'fs/promises';
+import { randomUUID } from 'crypto';
 import { GoogleGenAI, Type, createPartFromUri } from '@google/genai';
 import { buildPrompt, postProcess, DiagnoseInput, Platform, RawResult } from './src/geoCriteria';
 import { runTechnicalDiagnosis } from './technical';
@@ -159,26 +160,49 @@ async function main() {
   const app = express();
   app.use(express.json({ limit: '2mb' }));
 
+  // 영상 진단: 분석이 1~3분 걸려 중간 프록시가 연결을 끊는 문제를 막기 위해
+  // 요청을 받으면 작업 번호만 바로 돌려주고, 화면이 몇 초마다 결과를 확인하는 방식
+  type Job = { status: 'running' | 'done' | 'error'; result?: unknown; error?: string; createdAt: number };
+  const jobs = new Map<string, Job>();
+  const cleanJobs = () => { const now = Date.now(); for (const [id, j] of jobs) if (now - j.createdAt > 3_600_000) jobs.delete(id); };
+
   app.post('/api/video-diagnose', upload.single('video'), async (req, res) => {
     const file = req.file;
-    try {
-      const input = readInput(req.body ?? {});
-      const youtubeUrl = String(req.body?.youtubeUrl ?? '').trim();
-      if (!file && !/^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(youtubeUrl)) {
-        return res.status(400).json({ error: '영상 파일을 올리거나 YouTube 주소를 입력하세요.' });
-      }
-      if (file && !file.mimetype.startsWith('video/')) {
-        return res.status(400).json({ error: '영상 파일만 올릴 수 있습니다.' });
-      }
-
-      const raw = MOCK ? (await import('./src/mockResult')).MOCK_RAW : await analyzeWithGemini(input, file, youtubeUrl);
-      res.json(postProcess(raw, input, MOCK ? 'mock' : MODEL));
-    } catch (err) {
-      console.error(err);
-      res.status(500).json({ error: err instanceof Error ? err.message : '분석 중 오류가 발생했습니다.' });
-    } finally {
-      if (file) await fs.unlink(file.path).catch(() => {});
+    const input = readInput(req.body ?? {});
+    const youtubeUrl = String(req.body?.youtubeUrl ?? '').trim();
+    if (!file && !/^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(youtubeUrl)) {
+      return res.status(400).json({ error: '영상 파일을 올리거나 YouTube 주소를 입력하세요.' });
     }
+    if (file && !file.mimetype.startsWith('video/')) {
+      await fs.unlink(file.path).catch(() => {});
+      return res.status(400).json({ error: '영상 파일만 올릴 수 있습니다.' });
+    }
+    cleanJobs();
+    const id = randomUUID();
+    const job: Job = { status: 'running', createdAt: Date.now() };
+    jobs.set(id, job);
+    res.status(202).json({ jobId: id });
+
+    // 응답을 보낸 뒤 백그라운드에서 분석
+    (async () => {
+      try {
+        const raw = MOCK ? (await import('./src/mockResult')).MOCK_RAW : await analyzeWithGemini(input, file, youtubeUrl);
+        job.result = postProcess(raw, input, MOCK ? 'mock' : MODEL);
+        job.status = 'done';
+      } catch (err) {
+        console.error(err);
+        job.status = 'error';
+        job.error = err instanceof Error ? err.message : '분석 중 오류가 발생했습니다.';
+      } finally {
+        if (file) await fs.unlink(file.path).catch(() => {});
+      }
+    })();
+  });
+
+  app.get('/api/video-diagnose/:id', (req, res) => {
+    const job = jobs.get(String(req.params.id));
+    if (!job) return res.status(404).json({ error: '작업을 찾을 수 없습니다. 서버가 재시작됐을 수 있으니 다시 진단해 주세요.' });
+    res.json({ status: job.status, result: job.result, error: job.error });
   });
 
   // 테크니컬 GEO: URL을 받아 AI 크롤러 관점 점검 (Gemini 미사용)
