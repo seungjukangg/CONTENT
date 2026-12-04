@@ -17,7 +17,6 @@ import { runPresence } from './presence';
 
 const PORT = Number(process.env.PORT) || 3000;
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.6-flash'; // 모델명이 바뀌면 여기만 수정
-const MOCK = process.env.MOCK_GEMINI === '1'; // 1이면 Gemini를 호출하지 않고 예시 결과 반환 (화면 확인용)
 
 const upload = multer({
   dest: os.tmpdir(),
@@ -186,8 +185,8 @@ async function main() {
     // 응답을 보낸 뒤 백그라운드에서 분석
     (async () => {
       try {
-        const raw = MOCK ? (await import('./src/mockResult')).MOCK_RAW : await analyzeWithGemini(input, file, youtubeUrl);
-        job.result = postProcess(raw, input, MOCK ? 'mock' : MODEL);
+        const raw = await analyzeWithGemini(input, file, youtubeUrl);
+        job.result = postProcess(raw, input, MODEL);
         job.status = 'done';
       } catch (err) {
         console.error(err);
@@ -253,7 +252,7 @@ async function main() {
     app.use((_req, res) => res.sendFile(path.join(dist, 'index.html')));
   }
 
-  app.listen(PORT, '0.0.0.0', () => console.log(`GEO 진단 서버 실행: http://localhost:${PORT} (model: ${MOCK ? 'mock' : MODEL})`));
+  app.listen(PORT, '0.0.0.0', () => console.log(`GEO 진단 서버 실행: http://localhost:${PORT} (model: ${MODEL})`));
 }
 
 main();
