@@ -54,6 +54,21 @@ function Row({ title, sub, children }: { title: React.ReactNode; sub?: string; c
   );
 }
 
+function HeroImage() {
+  const [ok, setOk] = useState(true);
+  if (!ok) return <AnswerMock />;
+  return (
+    <div className="absolute inset-0">
+      <img src="/hero.jpg" alt="" onError={() => setOk(false)}
+        className="absolute inset-0 w-full h-full object-cover grayscale-[0.4] opacity-80" />
+      <svg className="absolute inset-0 w-full h-full opacity-15 mix-blend-overlay" aria-hidden>
+        <filter id="grain2"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" /></filter>
+        <rect width="100%" height="100%" filter="url(#grain2)" />
+      </svg>
+    </div>
+  );
+}
+
 export default function Landing({ go, quick }: { go: (p: Page) => void; quick: (url: string) => void }) {
   const [url, setUrl] = useState('');
 
@@ -64,7 +79,7 @@ export default function Landing({ go, quick }: { go: (p: Page) => void; quick: (
         <div className="max-w-[1240px] mx-auto px-6 pt-8 pb-40">
           <div className="relative">
             <div className="relative aspect-[2.2/1] rounded-[50%] overflow-hidden border border-brand">
-              <AnswerMock />
+              <HeroImage />
             </div>
             <h1 className="absolute inset-0 flex flex-col items-center justify-center text-center text-brand font-display font-extrabold lowercase leading-[0.95] tracking-[-0.03em] pointer-events-none select-none text-[clamp(38px,6.8vw,104px)]">
               <span>diagnose</span>

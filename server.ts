@@ -194,7 +194,7 @@ async function main() {
   });
 
   // 오프사이트 GEO: 프로젝트·측정 저장 (Supabase 또는 메모리)
-  const store = createStore();
+  const store = await createStore();
   const wrap = (fn: (req: express.Request, res: express.Response) => Promise<unknown>) =>
     async (req: express.Request, res: express.Response) => {
       try {

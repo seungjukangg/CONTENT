@@ -11,7 +11,7 @@ import PresencePanel from './PresencePanel';
 const input = 'w-full bg-white border border-[#CFCFCF] rounded-[3px] px-4 py-3 text-sm outline-none focus:border-ink';
 const EXTERNAL: Category[] = ['언론(Earned)', '리뷰·판매(Third-party)', '커뮤니티·영상(UGC)', '위키(지식베이스)', '미분류'];
 const CAT_COLOR: Record<Category, string> = {
-  '자사(Owned)': '#D9581F', '경쟁사(Owned)': '#E11D48', '언론(Earned)': '#0284C7', '리뷰·판매(Third-party)': '#7C3AED',
+  '자사(Owned)': '#E8358A', '경쟁사(Owned)': '#475569', '언론(Earned)': '#0284C7', '리뷰·판매(Third-party)': '#7C3AED',
   '커뮤니티·영상(UGC)': '#059669', '위키(지식베이스)': '#B45309', '미분류': '#9CA3AF',
 };
 
@@ -28,7 +28,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 
-function RateBar({ r, color = '#D9581F' }: { r: Rate; color?: string }) {
+function RateBar({ r, color = '#E8358A' }: { r: Rate; color?: string }) {
   return (
     <div className="relative h-2 bg-line rounded">
       <div className="absolute h-2 rounded" style={{ width: `${r.p * 100}%`, background: color }} />
@@ -306,7 +306,7 @@ export default function OffsiteDiagnosis() {
                 {/* 경쟁 비교 */}
                 <Card title="브랜드 언급률 비교" icon={<BarChart3 size={16} />}>
                   <div className="space-y-3">
-                    {[{ name: `${project.brand} (자사)`, rate: a.brand, color: '#D9581F' }, ...a.competitors.map((c) => ({ name: c.name, rate: c.rate, color: '#1E2238' }))].map((x) => (
+                    {[{ name: `${project.brand} (자사)`, rate: a.brand, color: '#E8358A' }, ...a.competitors.map((c) => ({ name: c.name, rate: c.rate, color: '#1C1A3A' }))].map((x) => (
                       <div key={x.name} className="space-y-1">
                         <div className="flex justify-between text-sm"><span>{x.name}</span><span className="text-xs text-mute">{ci(x.rate)}</span></div>
                         <RateBar r={x.rate} color={x.color} />

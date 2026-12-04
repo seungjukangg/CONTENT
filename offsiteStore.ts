@@ -107,49 +107,120 @@ const toRun = (r: RunRow): OffsiteRun => ({
   answer: r.answer, sources: r.sources ?? '', citations: r.citations ?? [],
 });
 
+const isNetworkError = (msg: string) =>
+  /fetch failed|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|network|abort/i.test(msg);
+
 function supabaseStore(sb: SupabaseClient): Store {
+  const fallback = memoryStore();
+  let useMemory = false;
+
   const check = <T>(res: { data: T; error: { message: string } | null }) => {
     if (res.error) throw new Error(`Supabase 오류: ${res.error.message}`);
     return res.data;
   };
+
+  async function withFallback<T>(runSb: () => Promise<T>, runMem: () => Promise<T>): Promise<T> {
+    if (useMemory) return runMem();
+    try {
+      return await runSb();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (isNetworkError(msg)) {
+        console.warn(`오프사이트 저장소: Supabase 연결 실패(${msg}) → 메모리 저장소로 전환`);
+        useMemory = true;
+        return runMem();
+      }
+      throw err;
+    }
+  }
+
   return {
-    kind: 'supabase',
-    async listPresence(projectId) {
-      const rows = check(await sb.from('offsite_presence').select('*').eq('project_id', projectId).order('measured_at', { ascending: false }).limit(20)) as { id: string; result: PresenceResult }[];
-      return rows.map((r) => ({ ...r.result, id: r.id }));
+    get kind() { return useMemory ? 'memory' : 'supabase'; },
+    listPresence(projectId) {
+      return withFallback(
+        async () => {
+          const rows = check(await sb.from('offsite_presence').select('*').eq('project_id', projectId).order('measured_at', { ascending: false }).limit(20)) as { id: string; result: PresenceResult }[];
+          return rows.map((r) => ({ ...r.result, id: r.id }));
+        },
+        () => fallback.listPresence(projectId),
+      );
     },
-    async addPresence(r) {
-      const row = check(await sb.from('offsite_presence').insert({ project_id: r.projectId, measured_at: r.measuredAt, result: r }).select().single()) as { id: string };
-      return { ...r, id: row.id };
+    addPresence(r) {
+      return withFallback(
+        async () => {
+          const row = check(await sb.from('offsite_presence').insert({ project_id: r.projectId, measured_at: r.measuredAt, result: r }).select().single()) as { id: string };
+          return { ...r, id: row.id };
+        },
+        () => fallback.addPresence(r),
+      );
     },
-    async listProjects() {
-      return (check(await sb.from('offsite_projects').select('*').order('created_at')) as ProjectRow[]).map(toProject);
+    listProjects() {
+      return withFallback(
+        async () => (check(await sb.from('offsite_projects').select('*').order('created_at')) as ProjectRow[]).map(toProject),
+        () => fallback.listProjects(),
+      );
     },
-    async saveProject(p) {
-      const row = { name: p.name, brand: p.brand, brand_aliases: p.brandAliases, owned_domains: p.ownedDomains, competitors: p.competitors, domain_labels: p.domainLabels };
-      const res = p.id
-        ? await sb.from('offsite_projects').update(row).eq('id', p.id).select().single()
-        : await sb.from('offsite_projects').insert(row).select().single();
-      return toProject(check(res) as ProjectRow);
+    saveProject(p) {
+      return withFallback(
+        async () => {
+          const row = { name: p.name, brand: p.brand, brand_aliases: p.brandAliases, owned_domains: p.ownedDomains, competitors: p.competitors, domain_labels: p.domainLabels };
+          const res = p.id
+            ? await sb.from('offsite_projects').update(row).eq('id', p.id).select().single()
+            : await sb.from('offsite_projects').insert(row).select().single();
+          return toProject(check(res) as ProjectRow);
+        },
+        () => fallback.saveProject(p),
+      );
     },
-    async deleteProject(id) { check(await sb.from('offsite_projects').delete().eq('id', id)); },
-    async listRuns(projectId) {
-      return (check(await sb.from('offsite_runs').select('*').eq('project_id', projectId).order('measured_at')) as RunRow[]).map(toRun);
+    deleteProject(id) {
+      return withFallback(
+        async () => { check(await sb.from('offsite_projects').delete().eq('id', id)); },
+        () => fallback.deleteProject(id),
+      );
     },
-    async addRun(projectId, r) {
-      const row = { project_id: projectId, engine: r.engine, prompt: r.prompt, answer: r.answer, sources: r.sources, citations: extractCitations(r.answer, r.sources) };
-      return toRun(check(await sb.from('offsite_runs').insert(row).select().single()) as RunRow);
+    listRuns(projectId) {
+      return withFallback(
+        async () => (check(await sb.from('offsite_runs').select('*').eq('project_id', projectId).order('measured_at')) as RunRow[]).map(toRun),
+        () => fallback.listRuns(projectId),
+      );
     },
-    async deleteRun(id) { check(await sb.from('offsite_runs').delete().eq('id', id)); },
+    addRun(projectId, r) {
+      return withFallback(
+        async () => {
+          const row = { project_id: projectId, engine: r.engine, prompt: r.prompt, answer: r.answer, sources: r.sources, citations: extractCitations(r.answer, r.sources) };
+          return toRun(check(await sb.from('offsite_runs').insert(row).select().single()) as RunRow);
+        },
+        () => fallback.addRun(projectId, r),
+      );
+    },
+    deleteRun(id) {
+      return withFallback(
+        async () => { check(await sb.from('offsite_runs').delete().eq('id', id)); },
+        () => fallback.deleteRun(id),
+      );
+    },
   };
 }
 
-export function createStore(): Store {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+export async function createStore(): Promise<Store> {
+  const url = process.env.SUPABASE_URL?.trim();
+  const key = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)?.trim();
   if (url && key) {
-    console.log('오프사이트 저장소: Supabase');
-    return supabaseStore(createClient(url, key, { auth: { persistSession: false } }));
+    try {
+      new URL(url);
+      const sb = createClient(url, key, { auth: { persistSession: false } });
+      const probe = await sb.from('offsite_projects').select('id').limit(1);
+      if (probe.error && isNetworkError(probe.error.message)) {
+        console.warn(`오프사이트 저장소: Supabase 연결 실패(${probe.error.message}) → 메모리 저장소 사용`);
+        return memoryStore();
+      }
+      console.log('오프사이트 저장소: Supabase');
+      return supabaseStore(sb);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(`오프사이트 저장소: Supabase 초기화 실패(${msg}) → 메모리 저장소 사용`);
+      return memoryStore();
+    }
   }
   console.log('오프사이트 저장소: 메모리 (SUPABASE_URL / SUPABASE_SECRET_KEY 미설정)');
   return memoryStore();
