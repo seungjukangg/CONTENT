@@ -8,11 +8,11 @@ import {
 } from './offsite';
 import PresencePanel from './PresencePanel';
 
-const input = 'w-full bg-white border border-[#CFCFCF] rounded-[3px] px-4 py-3 text-sm outline-none focus:border-ink';
+const input = 'w-full bg-paper border border-[#3A3A3A] rounded-[3px] px-4 py-3 text-sm outline-none focus:border-brand';
 const EXTERNAL: Category[] = ['언론(Earned)', '리뷰·판매(Third-party)', '커뮤니티·영상(UGC)', '위키(지식베이스)', '미분류'];
 const CAT_COLOR: Record<Category, string> = {
-  '자사(Owned)': '#E8358A', '경쟁사(Owned)': '#475569', '언론(Earned)': '#0284C7', '리뷰·판매(Third-party)': '#7C3AED',
-  '커뮤니티·영상(UGC)': '#059669', '위키(지식베이스)': '#B45309', '미분류': '#9CA3AF',
+  '자사(Owned)': '#E8358A', '경쟁사(Owned)': '#9CA3AF', '언론(Earned)': '#0284C7', '리뷰·판매(Third-party)': '#7C3AED',
+  '커뮤니티·영상(UGC)': '#059669', '위키(지식베이스)': '#D97706', '미분류': '#9CA3AF',
 };
 
 const CAT_TERM: Record<Category, string> = {
@@ -80,14 +80,14 @@ function ProjectForm({ initial, onSaved, onCancel }: { initial?: OffsiteProject;
             <input className={input} placeholder="경쟁사명" value={c.name} onChange={(e) => setComp(i, 'name', e.target.value)} />
             <input className={input} placeholder="다른 표기 (쉼표)" value={c.aliases} onChange={(e) => setComp(i, 'aliases', e.target.value)} />
             <input className={input} placeholder="도메인 (쉼표)" value={c.domains} onChange={(e) => setComp(i, 'domains', e.target.value)} />
-            <button onClick={() => setD({ ...d, competitors: d.competitors.filter((_, j) => j !== i) })} className="text-faint hover:text-rose-600 px-1"><Trash2 size={14} /></button>
+            <button onClick={() => setD({ ...d, competitors: d.competitors.filter((_, j) => j !== i) })} className="text-faint hover:text-rose-400 px-1"><Trash2 size={14} /></button>
           </div>
         ))}
         {d.competitors.length < 10 && (
           <button onClick={() => setD({ ...d, competitors: [...d.competitors, { name: '', aliases: '', domains: '' }] })} className="text-xs text-brand flex items-center gap-1"><Plus size={12} /> 경쟁사 추가</button>
         )}
       </div>
-      {err && <p className="text-rose-600 text-sm">{err}</p>}
+      {err && <p className="text-rose-400 text-sm">{err}</p>}
       <button onClick={save} disabled={busy} className="px-4 py-2 rounded-[3px] bg-navy text-white hover:bg-navy2 transition-colors font-bold text-sm disabled:opacity-40 flex items-center gap-2">
         {busy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} 저장
       </button>
@@ -192,7 +192,7 @@ export default function OffsiteDiagnosis() {
       {/* 헤더 */}
       <div className="relative">
         <PageHeader title="오프사이트 GEO" badge="외부 출처 진단" desc="YouTube·위키·뉴스에서 경쟁사 대비 점유율을 자동 비교하고, AI 답변이 인용하는 외부 사이트를 집계해 공략할 출처를 제시함" />
-        <span className={`absolute right-0 top-0 text-xs px-2.5 py-1 rounded-full flex items-center gap-1.5 ${db === 'supabase' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+        <span className={`absolute right-0 top-0 text-xs px-2.5 py-1 rounded-full flex items-center gap-1.5 ${db === 'supabase' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'}`}>
           <Database size={12} /> {db === 'supabase' ? '저장소 연결됨 · 결과 자동 저장' : db === 'memory' ? '임시 저장 (서버 재시작 시 삭제)' : '저장소 확인 중'}
         </span>
       </div>
@@ -207,7 +207,7 @@ export default function OffsiteDiagnosis() {
         {project && <button onClick={() => setEditing('edit')} className="text-sm px-3 py-2 rounded-[3px] border border-line hover:border-brand flex items-center gap-1"><Settings2 size={14} /> 설정</button>}
         {project && <button onClick={deleteProject} className="text-sm px-3 py-2 rounded-[3px] border border-line hover:border-rose-400 text-mute flex items-center gap-1"><Trash2 size={14} /> 삭제</button>}
       </div>
-      {err && <p className="text-rose-600 text-sm">{err}</p>}
+      {err && <p className="text-rose-400 text-sm">{err}</p>}
 
       {editing && (
         <ProjectForm key={editing + pid} initial={editing === 'edit' ? project : undefined} onSaved={onProjectSaved} onCancel={projects.length ? () => setEditing(null) : undefined} />
@@ -248,7 +248,7 @@ export default function OffsiteDiagnosis() {
                 <button disabled={saving || !prompt.trim() || !answer.trim()} className="w-full py-2.5 rounded-[3px] bg-navy text-white hover:bg-navy2 transition-colors font-bold text-sm disabled:opacity-40 flex items-center justify-center gap-2">
                   {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} 측정 저장
                 </button>
-                {lastSaved && <p className="text-xs text-emerald-700">{lastSaved}</p>}
+                {lastSaved && <p className="text-xs text-emerald-400">{lastSaved}</p>}
               </form>
               <div className="text-[11px] text-mute space-y-1 border-t border-line pt-3">
                 <p>· 측정마다 새 채팅(또는 시크릿 창)에서 프롬프트 입력 → 답변 복사 → 붙여넣기</p>
@@ -294,7 +294,7 @@ export default function OffsiteDiagnosis() {
                           <span className="text-brand font-mono w-5 shrink-0">{i + 1}</span>
                           <div className="min-w-0">
                             <div><span className="font-medium">{d.domain}</span> <span className="text-xs" style={{ color: CAT_COLOR[d.category] }}>{d.category}</span> <span className="text-xs text-mute">· 답변 {d.runs}/{a.n}회 인용 ({pct(d.runRate)}) · {d.engines.join(', ')}{d.gap ? ` · 경쟁사만 언급된 답변 ${d.gap}회` : ''}</span></div>
-                            <div className="text-xs text-emerald-700">→ {CATEGORY_ACTION[d.category]}</div>
+                            <div className="text-xs text-emerald-400">→ {CATEGORY_ACTION[d.category]}</div>
                           </div>
                         </div>
                       ))}
@@ -306,7 +306,7 @@ export default function OffsiteDiagnosis() {
                 {/* 경쟁 비교 */}
                 <Card title="브랜드 언급률 비교" icon={<BarChart3 size={16} />}>
                   <div className="space-y-3">
-                    {[{ name: `${project.brand} (자사)`, rate: a.brand, color: '#E8358A' }, ...a.competitors.map((c) => ({ name: c.name, rate: c.rate, color: '#1C1A3A' }))].map((x) => (
+                    {[{ name: `${project.brand} (자사)`, rate: a.brand, color: '#E8358A' }, ...a.competitors.map((c) => ({ name: c.name, rate: c.rate, color: '#9CA3AF' }))].map((x) => (
                       <div key={x.name} className="space-y-1">
                         <div className="flex justify-between text-sm"><span>{x.name}</span><span className="text-xs text-mute">{ci(x.rate)}</span></div>
                         <RateBar r={x.rate} color={x.color} />
@@ -390,7 +390,7 @@ export default function OffsiteDiagnosis() {
                         <td className="pr-2 text-xs">{r.engine}</td>
                         <td className="pr-2 text-xs max-w-[280px] truncate">{r.prompt}</td>
                         <td className="pr-2 text-xs">{r.citations.length}개</td>
-                        <td><button onClick={() => deleteRun(r.id)} className="text-faint hover:text-rose-600"><Trash2 size={13} /></button></td>
+                        <td><button onClick={() => deleteRun(r.id)} className="text-faint hover:text-rose-400"><Trash2 size={13} /></button></td>
                       </tr>
                     ))}</tbody>
                   </table>

@@ -4,10 +4,10 @@ import { Card, Term, TopFixes, PageHeader, Fix } from './ui';
 import { CheckResult, CheckStatus, GROUP_DESC, TechnicalResult } from './technicalTypes';
 
 const STATUS: Record<CheckStatus, { label: string; cls: string; icon: React.ReactNode }> = {
-  pass: { label: '통과', cls: 'text-emerald-700 bg-emerald-50', icon: <CheckCircle2 size={14} /> },
-  warn: { label: '주의', cls: 'text-amber-700 bg-amber-50', icon: <AlertTriangle size={14} /> },
-  fail: { label: '실패', cls: 'text-rose-600 bg-rose-50', icon: <XCircle size={14} /> },
-  info: { label: '참고', cls: 'text-sky-700 bg-sky-50', icon: <Info size={14} /> },
+  pass: { label: '통과', cls: 'text-emerald-400 bg-emerald-500/10', icon: <CheckCircle2 size={14} /> },
+  warn: { label: '주의', cls: 'text-amber-400 bg-amber-500/10', icon: <AlertTriangle size={14} /> },
+  fail: { label: '실패', cls: 'text-rose-400 bg-rose-500/10', icon: <XCircle size={14} /> },
+  info: { label: '참고', cls: 'text-sky-300 bg-sky-500/10', icon: <Info size={14} /> },
 };
 
 const CHECK_TERM: Record<string, string> = {
@@ -57,7 +57,7 @@ function CheckRow({ c }: { c: CheckResult }) {
       </summary>
       <div className="pl-[72px] pt-2 space-y-1 text-xs">
         {c.details.map((d, i) => <div key={i} className="text-mute break-all">· {d}</div>)}
-        {c.fix && <div className="text-emerald-700">→ {c.fix}</div>}
+        {c.fix && <div className="text-emerald-400">→ {c.fix}</div>}
         <div className="text-faint">근거: {c.basis}</div>
       </div>
     </details>
@@ -102,7 +102,7 @@ export default function TechnicalDiagnosis({ initialUrl = '' }: { initialUrl?: s
         <div className="relative flex-1">
           <Globe size={16} className="absolute left-3 top-3 text-faint" />
           <input
-            className="w-full bg-white border border-line rounded-[3px] pl-9 pr-3 py-2.5 text-sm outline-none focus:border-ink"
+            className="w-full bg-paper border border-[#3A3A3A] rounded-[3px] pl-9 pr-3 py-2.5 text-sm outline-none focus:border-brand"
             placeholder="https://www.example.com/product/123"
             value={url} onChange={(e) => setUrl(e.target.value)}
           />
@@ -111,7 +111,7 @@ export default function TechnicalDiagnosis({ initialUrl = '' }: { initialUrl?: s
           {loading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />} 진단
         </button>
       </form>
-      {error && <p className="text-rose-600 text-sm">{error}</p>}
+      {error && <p className="text-rose-400 text-sm">{error}</p>}
       {loading && <div className="h-40 flex items-center justify-center text-mute text-sm"><Loader2 className="animate-spin mr-2" size={18} /> 페이지·robots.txt·사이트맵 수집 및 AI 봇 이름으로 접속 테스트 중</div>}
 
       {!r && !loading && (
@@ -133,9 +133,9 @@ export default function TechnicalDiagnosis({ initialUrl = '' }: { initialUrl?: s
           <Card title="진단 요약" icon={<CheckCircle2 size={16} />}>
             <div className="text-xs text-mute break-all">{r.finalUrl} · {new Date(r.fetchedAt).toLocaleString('ko-KR')}</div>
             <div className="flex gap-4 text-sm">
-              <span className="text-emerald-700">통과 {total.pass}</span>
-              <span className="text-amber-700">주의 {total.warn}</span>
-              <span className="text-rose-600">실패 {total.fail}</span>
+              <span className="text-emerald-400">통과 {total.pass}</span>
+              <span className="text-amber-400">주의 {total.warn}</span>
+              <span className="text-rose-400">실패 {total.fail}</span>
             </div>
             <div className="grid sm:grid-cols-4 gap-2">
               {r.groups.map((g) => (
@@ -143,7 +143,7 @@ export default function TechnicalDiagnosis({ initialUrl = '' }: { initialUrl?: s
                   <div className="text-sm font-bold">{g.group}</div>
                   <div className="text-[11px] text-mute mb-2">{GROUP_DESC[g.group]}</div>
                   <div className="flex gap-2 text-xs">
-                    <span className="text-emerald-700">{g.pass}</span>/<span className="text-amber-700">{g.warn}</span>/<span className="text-rose-600">{g.fail}</span>
+                    <span className="text-emerald-400">{g.pass}</span>/<span className="text-amber-400">{g.warn}</span>/<span className="text-rose-400">{g.fail}</span>
                   </div>
                 </div>
               ))}
@@ -154,7 +154,7 @@ export default function TechnicalDiagnosis({ initialUrl = '' }: { initialUrl?: s
           <Card title={`AI 크롤러가 보는 본문 (JavaScript 실행 전 · ${r.rawTextLength.toLocaleString()}자)`} icon={<Eye size={16} />}>
             <p className="text-xs text-mute">ChatGPT·Claude·Perplexity 크롤러는 JavaScript를 실행하지 않고 아래 텍스트만 읽음. 실제 화면과 비교해 제품명·스펙·가격 등 핵심 정보가 빠졌는지 확인</p>
             <div className="bg-paper p-4 text-sm text-ink2 max-h-60 overflow-y-auto whitespace-pre-wrap break-words">
-              {r.rawTextPreview || <span className="text-rose-600">본문 텍스트가 비어 있음 — AI 크롤러에게는 빈 페이지로 보임</span>}
+              {r.rawTextPreview || <span className="text-rose-400">본문 텍스트가 비어 있음 — AI 크롤러에게는 빈 페이지로 보임</span>}
               {r.rawTextLength > r.rawTextPreview.length && <span className="text-faint"> …(이하 생략)</span>}
             </div>
           </Card>
@@ -177,7 +177,7 @@ export default function TechnicalDiagnosis({ initialUrl = '' }: { initialUrl?: s
                         <td className="pr-3 text-xs text-sub">{b.owner}</td>
                         <td className="pr-3 text-xs text-mute">{b.purpose}</td>
                         <td className="pr-3"><span className={`text-xs px-2 py-0.5 rounded ${b.robotsAllowed ? STATUS.pass.cls : b.kind === 'training' ? STATUS.info.cls : STATUS.fail.cls}`}>{b.robotsAllowed ? '허용' : '차단'}</span></td>
-                        <td className="text-xs">{w ? <span className={w.blocked ? 'text-rose-600' : 'text-emerald-700'}>{w.status ?? '응답 없음'}{w.blocked ? ' 차단' : ' 정상'}</span> : <span className="text-faint">-</span>}</td>
+                        <td className="text-xs">{w ? <span className={w.blocked ? 'text-rose-400' : 'text-emerald-400'}>{w.status ?? '응답 없음'}{w.blocked ? ' 차단' : ' 정상'}</span> : <span className="text-faint">-</span>}</td>
                       </tr>
                     );
                   })}

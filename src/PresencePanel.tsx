@@ -26,7 +26,7 @@ function ShareBar({ label, share }: { label: string; share: number }) {
 }
 
 const Status = ({ s, error }: { s: string; error?: string }) =>
-  s === 'error' ? <span className="text-rose-600 text-xs" title={error}>수집 실패</span> : null;
+  s === 'error' ? <span className="text-rose-400 text-xs" title={error}>수집 실패</span> : null;
 
 export default function PresencePanel({ project }: { project: OffsiteProject }) {
   const [history, setHistory] = useState<PresenceResult[]>([]);
@@ -76,13 +76,13 @@ export default function PresencePanel({ project }: { project: OffsiteProject }) 
           )}
         </div>
         {ytKey === false && (
-          <div className="text-xs bg-amber-50 text-amber-900 rounded-[3px] p-3">YouTube 진단을 하려면 AI Studio Secrets에 <b>YOUTUBE_API_KEY</b>를 추가해야 함. 키 없이도 위키·뉴스 진단은 실행됨</div>
+          <div className="text-xs bg-amber-500/10 text-amber-300 rounded-[3px] p-3">YouTube 진단을 하려면 AI Studio Secrets에 <b>YOUTUBE_API_KEY</b>를 추가해야 함. 키 없이도 위키·뉴스 진단은 실행됨</div>
         )}
         <div className="text-[11px] text-faint space-y-0.5">
           <p>· 비교 대상: 브랜드 + 경쟁사 최대 5곳 · 결과는 실행할 때마다 저장되어 시점별로 비교 가능</p>
           <p>· YouTube: 최근 12개월 검색 상위 25개 영상 중 이름이 제목·설명에 들어간 영상 · 위키: 한국어·영어 위키백과, 위키데이터 · 뉴스: GDELT 최근 3개월 (영문 표기로 검색, 국내 매체 일부 누락 가능)</p>
         </div>
-        {err && <p className="text-rose-600 text-sm">{err}</p>}
+        {err && <p className="text-rose-400 text-sm">{err}</p>}
       </Card>
 
       {current && (
@@ -146,7 +146,7 @@ export default function PresencePanel({ project }: { project: OffsiteProject }) 
                 <tbody>{ents.map((e) => {
                   const w = e.wikipedia;
                   const cell = (x: typeof w.ko) => !x.exists ? <span className="text-faint">없음</span> : (
-                    <span>{x.disambiguation ? <span className="text-amber-700">동음이의 문서</span> : '있음'} <span className="text-xs text-mute">· {x.title}{x.lastEdited ? ` · ${daysAgo(x.lastEdited)}일 전 수정` : ''}</span></span>
+                    <span>{x.disambiguation ? <span className="text-amber-400">동음이의 문서</span> : '있음'} <span className="text-xs text-mute">· {x.title}{x.lastEdited ? ` · ${daysAgo(x.lastEdited)}일 전 수정` : ''}</span></span>
                   );
                   return (
                     <tr key={e.name} className={rowCls(e)}>
@@ -156,7 +156,7 @@ export default function PresencePanel({ project }: { project: OffsiteProject }) 
                           <td className="pr-2">{cell(w.ko)}</td>
                           <td className="pr-2">{cell(w.en)}</td>
                           <td className="pr-2">{w.wikidata ? `${w.wikidata.languages}개` : '-'}</td>
-                          <td>{w.wikidata ? (w.wikidata.officialWebsite ? '있음' : <span className="text-amber-700">없음</span>) : '-'}</td>
+                          <td>{w.wikidata ? (w.wikidata.officialWebsite ? '있음' : <span className="text-amber-400">없음</span>) : '-'}</td>
                         </>
                       )}
                     </tr>

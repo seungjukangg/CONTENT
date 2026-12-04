@@ -73,7 +73,7 @@ export default function Landing({ go, quick }: { go: (p: Page) => void; quick: (
   const [url, setUrl] = useState('');
 
   return (
-    <div className="bg-white">
+    <div className="bg-night">
       {/* ===== 히어로 ===== */}
       <section className="bg-night text-white -mt-[72px] pt-[72px]">
         <div className="max-w-[1240px] mx-auto px-6 pt-8 pb-40">
@@ -140,11 +140,11 @@ export default function Landing({ go, quick }: { go: (p: Page) => void; quick: (
 
         {/* 빠른 진단 패널 (히어로에 겹쳐 배치) */}
         <aside className="relative z-10 lg:-mt-28 self-start">
-          <div className="bg-white border border-line shadow-[0_2px_24px_rgba(0,0,0,0.06)] p-7">
+          <div className="bg-paper border border-line border-t-2 border-t-brand shadow-[0_2px_24px_rgba(0,0,0,0.6)] p-7">
             <h3 className="text-[22px] font-bold leading-snug tracking-tight">우리 사이트,<br />AI가 읽을 수 있을까요?</h3>
             <form onSubmit={(e) => { e.preventDefault(); if (url.trim()) quick(url.trim()); }} className="mt-5 space-y-2.5">
               <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="사이트 주소 입력"
-                className="w-full border border-[#CFCFCF] rounded-[3px] px-4 py-3 text-sm outline-none focus:border-ink" />
+                className="w-full border border-[#3A3A3A] rounded-[3px] px-4 py-3 text-sm outline-none focus:border-ink" />
               <button className="w-full py-3.5 rounded-[3px] bg-navy text-white text-[15px] font-bold hover:bg-navy2">무료 진단하기</button>
             </form>
             <div className="mt-3 flex justify-between text-xs text-mute">

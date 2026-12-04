@@ -12,7 +12,7 @@ import Landing, { Page } from './Landing';
 
 
 const scoreColor = (s: number | null) =>
-  s === null ? 'bg-line text-mute' : s === 2 ? 'bg-emerald-50 text-emerald-700' : s === 1 ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-600';
+  s === null ? 'bg-line text-mute' : s === 2 ? 'bg-emerald-500/10 text-emerald-400' : s === 1 ? 'bg-amber-500/10 text-amber-400' : 'bg-rose-500/10 text-rose-400';
 
 function CopyButton({ text }: { text: string }) {
   const [done, setDone] = useState(false);
@@ -46,17 +46,40 @@ function VideoDiagnosis() {
 
   const canSubmit = (mode === 'file' ? !!file : youtubeUrl.trim().length > 0) && brand.trim().length > 0 && !loading;
 
+  // 응답이 JSON이 아니면(프록시 오류 페이지 등) 읽을 수 있는 문장으로 바꿔서 표시
+  async function readJson(res: Response) {
+    const text = await res.text();
+    try { return JSON.parse(text); } catch {
+      if (res.status === 413) throw new Error('영상 용량이 너무 큽니다. 30MB 이하로 줄이거나 YouTube 주소로 진단하세요.');
+      if (res.status === 502 || res.status === 503 || res.status === 504) throw new Error(`서버 응답이 지연되거나 끊겼습니다 (${res.status}). 잠시 후 다시 시도하세요.`);
+      throw new Error(`서버가 예상하지 못한 응답을 보냈습니다 (${res.status}). 서버 재시작 후 다시 시도하세요.`);
+    }
+  }
+
   async function submit() {
+    if (mode === 'file' && file && file.size > 30 * 1024 * 1024) {
+      setError('영상이 30MB를 넘습니다. 용량을 줄이거나 YouTube 주소로 진단하세요.');
+      return;
+    }
     setLoading(true); setError(''); setResult(null);
     const form = new FormData();
     if (mode === 'file' && file) form.append('video', file);
     if (mode === 'youtube') form.append('youtubeUrl', youtubeUrl.trim());
     Object.entries({ brand, product, category, questions, kbfs, platform }).forEach(([k, v]) => form.append(k, v));
     try {
-      const res = await fetch('/api/video-diagnose', { method: 'POST', body: form });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '분석 실패');
-      setResult(data);
+      const start = await fetch('/api/video-diagnose', { method: 'POST', body: form });
+      const started = await readJson(start);
+      if (!start.ok) throw new Error(started.error || '분석 실패');
+      // 3초마다 결과 확인 (최대 6분)
+      for (let i = 0; i < 120; i++) {
+        await new Promise((r) => setTimeout(r, 3000));
+        const poll = await fetch(`/api/video-diagnose/${started.jobId}`);
+        const data = await readJson(poll);
+        if (!poll.ok) throw new Error(data.error || '분석 실패');
+        if (data.status === 'done') { setResult(data.result); return; }
+        if (data.status === 'error') throw new Error(data.error || '분석 실패');
+      }
+      throw new Error('분석 시간이 6분을 넘었습니다. 더 짧은 영상으로 다시 시도하세요.');
     } catch (e) {
       setError(e instanceof Error ? e.message : '분석 실패');
     } finally {
@@ -64,7 +87,7 @@ function VideoDiagnosis() {
     }
   }
 
-  const input = 'w-full bg-white border border-[#CFCFCF] rounded-[3px] px-4 py-3 text-sm outline-none focus:border-ink';
+  const input = 'w-full bg-paper border border-[#3A3A3A] rounded-[3px] px-4 py-3 text-sm outline-none focus:border-brand';
 
   return (
     <div className="grid lg:grid-cols-[360px_1fr] gap-10">
@@ -87,7 +110,7 @@ function VideoDiagnosis() {
               </div>
             ) : (
               <label className="flex flex-col items-center justify-center gap-2 h-28 border border-dashed border-line rounded-[3px] cursor-pointer text-mute text-sm hover:border-brand">
-                <Upload size={18} /> 영상 파일 선택 (200MB 이하)
+                <Upload size={18} /> 영상 파일 선택 (30MB 이하)
                 <input type="file" accept="video/*" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
               </label>
             )
@@ -126,7 +149,7 @@ function VideoDiagnosis() {
           className="w-full py-3 rounded-[3px] bg-navy text-white hover:bg-navy2 transition-colors font-bold text-sm disabled:opacity-40 flex items-center justify-center gap-2">
           {loading ? <><Loader2 size={16} className="animate-spin" /> 분석 중 (1~3분)</> : <><Sparkles size={16} /> AI 인용 준비도 진단</>}
         </button>
-        {error && <p className="text-rose-600 text-sm">{error}</p>}
+        {error && <p className="text-rose-400 text-sm">{error}</p>}
       </aside>
 
       {/* 결과 */}
@@ -263,7 +286,7 @@ function ResultView({ r }: { r: DiagnoseResult }) {
                 <div className="text-[11px] text-mute mb-1">{w.time} · {w.issues.join(' / ')}</div>
                 <span className="text-sub line-through decoration-rose-400/50">{w.original}</span>
               </div>
-              <div className="border border-emerald-600/40 p-4 flex justify-between gap-2">
+              <div className="border border-emerald-400/40 p-4 flex justify-between gap-2">
                 <span>{w.rewritten}</span><CopyButton text={w.rewritten} />
               </div>
             </div>
@@ -294,7 +317,7 @@ function ResultView({ r }: { r: DiagnoseResult }) {
           {r.transcript.map((l, i) => (
             <div key={i} className="flex gap-3">
               <span className="font-mono text-xs text-faint w-12 shrink-0 pt-0.5">{l.start}</span>
-              <span className={`text-[10px] px-1.5 py-0.5 rounded h-fit shrink-0 ${l.source === '화면자막' ? 'bg-rose-50 text-rose-700' : 'bg-line text-sub'}`}>{l.source}</span>
+              <span className={`text-[10px] px-1.5 py-0.5 rounded h-fit shrink-0 ${l.source === '화면자막' ? 'bg-rose-500/10 text-rose-300' : 'bg-line text-sub'}`}>{l.source}</span>
               <span>{l.text}</span>
             </div>
           ))}
@@ -344,7 +367,7 @@ function CriteriaTable({ rows, compact = false }: { rows: ScoredCriterion[]; com
                   <>
                     {c.reason && <div className="text-ink2">{c.reason}</div>}
                     {c.evidence.map((e, i) => <div key={i} className="text-mute"><span className="font-mono">{e.time}</span> "{e.quote}"</div>)}
-                    {c.fix && <div className="text-emerald-700">→ {c.fix}</div>}
+                    {c.fix && <div className="text-emerald-400">→ {c.fix}</div>}
                     <details className="text-faint"><summary className="cursor-pointer">판정 기준·근거</summary>{c.scale}<br />{c.basis}</details>
                   </>
                 )}
@@ -372,9 +395,9 @@ export default function App() {
   const dark = page === 'home';
 
   return (
-    <div className="min-h-screen bg-white text-ink">
+    <div className="min-h-screen bg-night text-ink">
       {/* 상단 메뉴 */}
-      <header className={`sticky top-0 z-40 h-[72px] ${dark ? 'bg-black text-white' : 'bg-white border-b border-line'}`}>
+      <header className={`sticky top-0 z-40 h-[72px] ${dark ? 'bg-black text-white' : 'bg-night border-b border-line'}`}>
         <div className="max-w-[1240px] mx-auto px-6 h-full flex items-center gap-12">
           <button onClick={() => go('home')} className="text-[20px] font-bold tracking-tight shrink-0">GEO 진단<span className="text-brand">.</span></button>
           <nav className="hidden md:flex items-center gap-10 h-full">
@@ -388,14 +411,14 @@ export default function App() {
           <div className="ml-auto flex items-center gap-5">
             <button onClick={() => go('home')} className={`hidden sm:block text-[13px] ${dark ? 'text-white/70 hover:text-white' : 'text-sub hover:text-ink'}`}>서비스 소개</button>
             <button onClick={() => go('technical')}
-              className={`px-4 py-2 rounded-full border text-[13px] flex items-center gap-1.5 ${dark ? 'border-white/40 text-white hover:border-white' : 'border-[#CFCFCF] text-ink hover:border-ink'}`}>
+              className={`px-4 py-2 rounded-full border text-[13px] flex items-center gap-1.5 ${dark ? 'border-white/40 text-white hover:border-white' : 'border-[#3A3A3A] text-ink hover:border-ink'}`}>
               <Search size={14} /> 빠른 진단
             </button>
           </div>
         </div>
         {/* 모바일 메뉴 */}
         {!dark && (
-          <div className="md:hidden flex border-t border-line bg-white">
+          <div className="md:hidden flex border-t border-line bg-night">
             {NAV.map((n) => (
               <button key={n.id} onClick={() => go(n.id)} className={`flex-1 py-2.5 text-sm font-bold border-b-2 ${page === n.id ? 'border-brand' : 'border-transparent text-mute'}`}>{n.label}</button>
             ))}

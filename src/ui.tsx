@@ -14,7 +14,7 @@ export function Card({ title, children, right, className = '' }: {
     <section className={`border-t-2 border-brand pt-5 space-y-5 min-w-0 ${className}`}>
       {(title || right) && (
         <div className="flex items-center justify-between gap-2">
-          {title && <h3 className="text-ink text-[19px] font-bold tracking-tight">{title}</h3>}
+          {title && <h3 className="text-ink text-[19px] font-bold tracking-tight flex items-center gap-2.5"><span aria-hidden className="w-2 h-2 bg-brand shrink-0" />{title}</h3>}
           {right}
         </div>
       )}
@@ -27,10 +27,17 @@ export function Card({ title, children, right, className = '' }: {
 
 export function PageHeader({ title, badge, desc }: { title: string; badge?: string; desc: string }) {
   return (
-    <div className="pb-8 mb-2 border-b border-ink">
+    <div className="relative isolate pb-8 mb-2 border-b border-ink">
+      {/* 배경 사진: 상단 메뉴 바로 아래부터 첫 번째 분홍 구분선까지. 흑백, 투명도 50% + 핑크 타원 장식 */}
+      <div aria-hidden className="absolute inset-x-0 -top-14 -bottom-[57px] -z-10 overflow-hidden pointer-events-none">
+        <img src="/page-hero.jpg" alt="" className="w-full h-full object-cover object-center grayscale opacity-50" />
+        <div className="absolute inset-0 bg-gradient-to-r from-night/80 via-night/30 to-transparent" />
+        <div className="hidden md:block absolute right-12 top-[92px] w-[280px] h-[120px] rounded-[50%] border-2 border-brand/80" />
+        <div className="hidden md:block absolute right-[326px] top-[146px] w-3 h-3 rounded-full bg-brand" />
+      </div>
       {badge && <p className="text-brand text-sm font-bold mb-3">{badge}</p>}
-      <h1 className="text-[34px] font-bold tracking-tight text-ink leading-tight">{title}</h1>
-      <p className="mt-3 text-[15px] text-sub font-light">{desc}</p>
+      <h1 className="text-[34px] font-bold tracking-tight text-ink leading-tight">{title}<span className="text-brand">.</span></h1>
+      <p className="mt-3 text-[15px] text-ink2">{desc}</p>
     </div>
   );
 }
@@ -73,7 +80,7 @@ export function Term({ k, children }: { k: string; children?: React.ReactNode })
       {text && (
         <span className="relative group inline-flex align-middle">
           <HelpCircle size={13} className="text-faint group-hover:text-brand cursor-help" />
-          <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-[calc(100%+6px)] z-30 w-64 rounded-[3px] bg-navy text-white text-xs font-normal leading-relaxed px-3 py-2 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity">
+          <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-[calc(100%+6px)] z-30 w-64 rounded-[3px] bg-paper2 border border-brand/60 text-ink text-xs font-normal leading-relaxed px-3 py-2 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity">
             <b className="block mb-0.5">{k}</b>{text}
           </span>
         </span>
@@ -90,7 +97,7 @@ export function TopFixes({ items, empty = '먼저 고칠 항목 없음 — 아�
   return (
     <section className={`grid gap-8 py-2 ${stacked ? '' : 'lg:grid-cols-[220px_1fr]'}`}>
       <div>
-        <h3 className="text-[26px] font-bold leading-snug tracking-tight">가장 먼저{stacked ? ' ' : <br />}고칠 것</h3>
+        <h3 className="text-[26px] font-bold leading-snug tracking-tight">가장 <span className="text-brand">먼저</span>{stacked ? ' ' : <br />}고칠 것</h3>
         <p className="mt-3 text-sm text-mute font-light">우선순위 순 · 세부 근거는 아래 결과</p>
       </div>
       {items.length === 0 ? <p className="border-t-2 border-brand pt-5 text-[15px] text-sub">{empty}</p> : (
