@@ -1,1 +1,55 @@
-<!doctype html><html lang="ko"><head><meta charset="UTF-8"/><script src="https://cdn.tailwindcss.com"></script><title>GEO 진단</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GEO 진단 — AI 검색 노출 무료 진단</title>
+    <meta name="description" content="AI 검색 답변에 우리 회사가 보이는지 콘텐츠·테크니컬·오프사이트 3개 영역으로 무료 진단합니다." />
+    <!-- 글꼴: 본문 G마켓 산스(무료, 상업 이용 가능), 첫 화면 영문 제목 Inter Tight -->
+    <style>
+      @font-face { font-family: 'GmarketSans'; font-weight: 300; font-display: swap; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansLight.woff') format('woff'); }
+      @font-face { font-family: 'GmarketSans'; font-weight: 500; font-display: swap; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansMedium.woff') format('woff'); }
+      @font-face { font-family: 'GmarketSans'; font-weight: 700; font-display: swap; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansBold.woff') format('woff'); }
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&display=swap" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      // 디자인 기준값 — 색·글꼴은 여기서만 바꾸면 사이트 전체에 적용됨
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['GmarketSans', 'system-ui', 'sans-serif'],
+              display: ['"Inter Tight"', 'GmarketSans', 'sans-serif'],
+            },
+            colors: {
+              ink: '#1A1A1A',      // 본문 진한 글자
+              ink2: '#3A3A3A',     // 본문 보조 글자
+              sub: '#5E5E5E',      // 설명 글자
+              mute: '#8A8A8A',     // 흐린 글자
+              faint: '#ABABAB',    // 가장 흐린 글자
+              line: '#DEDEDE',     // 테두리·구분선
+              paper: '#F6F6F6',    // 페이지 배경
+              paper2: '#EEEEEE',   // 강조 배경
+              brand: '#E66A2C',    // 주황 포인트
+              'brand-soft': '#FDF0E9',
+              navy: '#1F2140',     // 주요 버튼
+              navy2: '#30335A',
+              night: '#000000',    // 첫 화면 검은 배경
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      body { font-family: GmarketSans, system-ui, sans-serif; font-weight: 500; -webkit-font-smoothing: antialiased; letter-spacing: -0.02em; line-height: 1.55; }
+      b, strong, h1, h2, h3, th { font-weight: 700; }
+      details > summary::-webkit-details-marker { display: none; }
+    </style>
+  </head>
+  <body class="bg-white text-ink">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,5 +1,5 @@
 /**
- * 오프사이트 GEO — 외부 출처 존재감 진단 (서버 전용)
+ * 오프사이트 GEO — 외부 출처 점유율 진단 (서버 전용)
  * AI가 자주 인용하는 외부 출처에 브랜드·경쟁사가 얼마나 있는지 비교
  *  - YouTube : YouTube Data API (무료 키 필요: YOUTUBE_API_KEY)
  *  - 위키    : Wikipedia·Wikidata 공개 API (키 불필요)
