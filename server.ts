@@ -193,10 +193,11 @@ async function main() {
         job.status = 'error';
         const msg = err instanceof Error ? err.message : String(err);
         job.error = /fetch failed|ENOTFOUND|ECONNRESET|ETIMEDOUT/i.test(msg) ? `Gemini 서버에 연결하지 못했습니다 (${msg}). 잠시 후 다시 시도하세요.`
-          : /API key not valid|PERMISSION_DENIED|API_KEY/i.test(msg) ? 'Gemini API 키가 올바르지 않습니다. AI Studio 설정을 확인하세요.'
+          : /API key not valid|PERMISSION_DENIED|API_KEY/i.test(msg) ? 'Gemini가 API 키를 거부했습니다. AI Studio Settings → Secrets의 GEMINI_API_KEY 설정을 확인하세요.'
           : /quota|RESOURCE_EXHAUSTED|429/i.test(msg) ? 'Gemini 무료 사용량을 초과했습니다. 1분 뒤 또는 내일 다시 시도하세요.'
           : /INVALID_ARGUMENT|not supported|private/i.test(msg) && youtubeUrl ? 'YouTube 영상을 읽지 못했습니다. 공개 영상인지, 주소가 맞는지 확인하세요 (비공개·일부공개·연령 제한 영상은 불가).'
           : msg;
+        if (job.error !== msg) job.error += ` [원문: ${msg.slice(0, 300)}]`;
       } finally {
         if (file) await fs.unlink(file.path).catch(() => {});
       }
