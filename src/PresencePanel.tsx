@@ -5,9 +5,18 @@ import type { OffsiteProject } from './offsite';
 import { EntityPresence, PresenceResult, shareOf } from './presenceTypes';
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...init });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || '요청 실패');
+  let res: Response;
+  try {
+    res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...init });
+  } catch {
+    throw new Error('서버에 연결하지 못했습니다. 페이지를 새로고침한 뒤 다시 시도하세요.');
+  }
+  const text = await res.text();
+  let data: { error?: string } & Record<string, unknown>;
+  try { data = JSON.parse(text); } catch {
+    throw new Error(res.status === 413 ? '입력 내용이 너무 깁니다.' : res.status >= 500 || res.status === 200 ? `서버 응답이 올바르지 않습니다 (${res.status}). 잠시 후 새로고침해 주세요.` : `요청 실패 (${res.status})`);
+  }
+  if (!res.ok) throw new Error(data.error || `요청 실패 (${res.status})`);
   return data as T;
 }
 
@@ -44,8 +53,18 @@ export default function PresencePanel({ project }: { project: OffsiteProject }) 
   async function run() {
     setRunning(true); setErr('');
     try {
-      const r = await api<PresenceResult>(`/api/offsite/projects/${project.id}/presence`, { method: 'POST' });
-      setHistory((h) => [r, ...h]); setCurrent(r);
+      const { jobId } = await api<{ jobId: string }>(`/api/offsite/projects/${project.id}/presence`, { method: 'POST' });
+      // 3초마다 결과 확인 (최대 4분). 연결이 잠깐 끊겨도 몇 번 더 시도
+      let fails = 0;
+      for (let i = 0; i < 80; i++) {
+        await new Promise((r) => setTimeout(r, 3000));
+        let job: { status: string; result?: PresenceResult; error?: string };
+        try { job = await api(`/api/offsite/presence-jobs/${jobId}`); fails = 0; }
+        catch (e) { if (++fails >= 4) throw e; continue; }
+        if (job.status === 'done' && job.result) { setHistory((h) => [job.result!, ...h]); setCurrent(job.result); return; }
+        if (job.status === 'error') throw new Error(job.error || '진단 실패');
+      }
+      throw new Error('진단 시간이 4분을 넘었습니다. 다시 실행해 주세요.');
     } catch (e) {
       setErr(e instanceof Error ? e.message : '진단 실패');
     } finally {
