@@ -21,9 +21,18 @@ const CAT_TERM: Record<Category, string> = {
 };
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...init });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || '요청 실패');
+  let res: Response;
+  try {
+    res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...init });
+  } catch {
+    throw new Error('서버에 연결하지 못했습니다. 페이지를 새로고침한 뒤 다시 시도하세요.');
+  }
+  const text = await res.text();
+  let data: { error?: string } & Record<string, unknown>;
+  try { data = JSON.parse(text); } catch {
+    throw new Error(res.status === 413 ? '입력 내용이 너무 깁니다.' : res.status >= 500 || res.status === 200 ? `서버 응답이 올바르지 않습니다 (${res.status}). 잠시 후 새로고침해 주세요.` : `요청 실패 (${res.status})`);
+  }
+  if (!res.ok) throw new Error(data.error || `요청 실패 (${res.status})`);
   return data as T;
 }
 
@@ -99,6 +108,7 @@ function ProjectForm({ initial, onSaved, onCancel }: { initial?: OffsiteProject;
 
 export default function OffsiteDiagnosis() {
   const [db, setDb] = useState<'supabase' | 'memory' | null>(null);
+  const [dbReason, setDbReason] = useState('');
   const [projects, setProjects] = useState<OffsiteProject[]>([]);
   const [pid, setPid] = useState<string>('');
   const [runs, setRuns] = useState<OffsiteRun[]>([]);
@@ -117,7 +127,7 @@ export default function OffsiteDiagnosis() {
   const a = useMemo(() => (project ? analyze(project, runs) : null), [project, runs]);
 
   useEffect(() => {
-    api<{ db: 'supabase' | 'memory' }>('/api/offsite/status').then((s) => setDb(s.db)).catch(() => setDb(null));
+    api<{ db: 'supabase' | 'memory'; reason?: string }>('/api/offsite/status').then((s) => { setDb(s.db); setDbReason(s.reason ?? ''); }).catch(() => setDb(null));
     api<OffsiteProject[]>('/api/offsite/projects').then((ps) => {
       setProjects(ps);
       if (ps.length) setPid(ps[ps.length - 1].id); else setEditing('new');
@@ -192,7 +202,7 @@ export default function OffsiteDiagnosis() {
       {/* 헤더 */}
       <div className="relative">
         <PageHeader title="오프사이트 GEO" badge="외부 출처 진단" desc="YouTube·위키·뉴스에서 경쟁사 대비 점유율을 자동 비교하고, AI 답변이 인용하는 외부 사이트를 집계해 공략할 출처를 제시함" />
-        <span className={`absolute right-0 top-0 text-xs px-2.5 py-1 rounded-full flex items-center gap-1.5 ${db === 'supabase' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'}`}>
+        <span title={dbReason ? `Supabase 미사용 이유: ${dbReason}` : undefined} className={`absolute right-0 top-0 text-xs px-2.5 py-1 rounded-full flex items-center gap-1.5 ${db === 'supabase' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'}`}>
           <Database size={12} /> {db === 'supabase' ? '저장소 연결됨 · 결과 자동 저장' : db === 'memory' ? '임시 저장 (서버 재시작 시 삭제)' : '저장소 확인 중'}
         </span>
       </div>
