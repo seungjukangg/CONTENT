@@ -61,6 +61,9 @@ export function cleanRun(b: Record<string, unknown>): RunInput {
   return r;
 }
 
+/** Supabase 대신 메모리 저장소를 쓰게 된 이유 (상태 점검 화면용) */
+export let storeReason = '';
+
 /* ---------- 메모리 저장소 ---------- */
 function memoryStore(): Store {
   const projects: OffsiteProject[] = [];
@@ -107,9 +110,6 @@ const toRun = (r: RunRow): OffsiteRun => ({
   answer: r.answer, sources: r.sources ?? '', citations: r.citations ?? [],
 });
 
-const isNetworkError = (msg: string) =>
-  /fetch failed|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|network|abort/i.test(msg);
-
 function supabaseStore(sb: SupabaseClient): Store {
   const fallback = memoryStore();
   let useMemory = false;
@@ -124,13 +124,12 @@ function supabaseStore(sb: SupabaseClient): Store {
     try {
       return await runSb();
     } catch (err) {
+      // 일시정지·키 오류·테이블 없음 등 Supabase 쪽 문제는 종류와 관계없이 메모리 저장소로 전환해 기능은 계속 동작
       const msg = err instanceof Error ? err.message : String(err);
-      if (isNetworkError(msg)) {
-        console.warn(`오프사이트 저장소: Supabase 연결 실패(${msg}) → 메모리 저장소로 전환`);
-        useMemory = true;
-        return runMem();
-      }
-      throw err;
+      console.warn(`오프사이트 저장소: Supabase 오류(${msg}) → 메모리 저장소로 전환`);
+      storeReason = msg.slice(0, 200);
+      useMemory = true;
+      return runMem();
     }
   }
 
@@ -209,9 +208,13 @@ export async function createStore(): Promise<Store> {
     try {
       new URL(url);
       const sb = createClient(url, key, { auth: { persistSession: false } });
-      const probe = await sb.from('offsite_projects').select('id').limit(1);
-      if (probe.error && isNetworkError(probe.error.message)) {
+      const probe = await Promise.race([
+        sb.from('offsite_projects').select('id').limit(1),
+        new Promise<{ error: { message: string } }>((r) => setTimeout(() => r({ error: { message: '응답 없음(10초 초과) — 프로젝트가 일시정지 상태일 수 있음' } }), 10_000)),
+      ]);
+      if (probe.error) {
         console.warn(`오프사이트 저장소: Supabase 연결 실패(${probe.error.message}) → 메모리 저장소 사용`);
+        storeReason = probe.error.message.slice(0, 200);
         return memoryStore();
       }
       console.log('오프사이트 저장소: Supabase');
@@ -219,9 +222,11 @@ export async function createStore(): Promise<Store> {
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.warn(`오프사이트 저장소: Supabase 초기화 실패(${msg}) → 메모리 저장소 사용`);
+      storeReason = msg.slice(0, 200);
       return memoryStore();
     }
   }
   console.log('오프사이트 저장소: 메모리 (SUPABASE_URL / SUPABASE_SECRET_KEY 미설정)');
+  storeReason = 'SUPABASE_URL 또는 SUPABASE_SECRET_KEY 미설정';
   return memoryStore();
 }
