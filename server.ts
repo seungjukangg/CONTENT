@@ -1,7 +1,7 @@
 /**
  * GEO 진단 사이트 서버 (Express + Vite)
  * - POST /api/video-diagnose : 영상 파일 또는 YouTube URL → Gemini 분석 → 점수 계산 후 반환
- * - API 키는 코드에 적지 않음. AI Studio가 넣어 주는 환경변수 GEMINI_API_KEY를 사용
+ * - API 키는 코드에 적지 않음. Secrets의 MY_GEMINI_KEY(직접 넣은 키)를 먼저 쓰고, 없으면 AI Studio가 넣어 주는 GEMINI_API_KEY 사용
  */
 import express from 'express';
 import multer from 'multer';
@@ -12,11 +12,16 @@ import { randomUUID } from 'crypto';
 import { GoogleGenAI, Type, createPartFromUri } from '@google/genai';
 import { buildPrompt, postProcess, DiagnoseInput, Platform, RawResult } from './src/geoCriteria';
 import { runTechnicalDiagnosis } from './technical';
-import { createStore, cleanProject, cleanRun } from './offsiteStore';
+import { createStore, cleanProject, cleanRun, storeReason } from './offsiteStore';
 import { runPresence } from './presence';
 
 const PORT = Number(process.env.PORT) || 3000;
-const MODEL = process.env.GEMINI_MODEL || 'gemini-3.6-flash'; // 모델명이 바뀌면 여기만 수정
+const geminiKey = () => (process.env.MY_GEMINI_KEY || process.env.GEMINI_API_KEY || '').trim();
+const keySource = () => (process.env.MY_GEMINI_KEY ? 'MY_GEMINI_KEY' : 'GEMINI_API_KEY');
+// 첫 번째 모델이 막히면(모델 없음·권한 없음·무료 한도 0) 다음 모델로 자동 전환
+const MODELS = [...new Set([process.env.GEMINI_MODEL, 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-flash'].filter(Boolean) as string[])];
+let MODEL = MODELS[0];
+const isModelProblem = (msg: string) => /NOT_FOUND|not found|404|PERMISSION_DENIED|403|RESOURCE_EXHAUSTED|429|quota|limit: 0|not supported|unavailable|503/i.test(msg);
 
 const upload = multer({
   dest: os.tmpdir(),
@@ -120,8 +125,8 @@ function readInput(body: Record<string, unknown>): DiagnoseInput {
 
 /* ---------- Gemini 호출 ---------- */
 async function analyzeWithGemini(input: DiagnoseInput, file?: Express.Multer.File, youtubeUrl?: string): Promise<RawResult> {
-  if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY 환경변수가 없습니다.');
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  if (!geminiKey()) throw new Error('Gemini API 키가 없습니다. Secrets에 MY_GEMINI_KEY를 추가하세요.');
+  const ai = new GoogleGenAI({ apiKey: geminiKey() });
 
   let uploadedName: string | undefined;
   try {
@@ -142,12 +147,23 @@ async function analyzeWithGemini(input: DiagnoseInput, file?: Express.Multer.Fil
       videoPart = { fileData: { fileUri: youtubeUrl! } }; // 공개 YouTube 영상만 가능
     }
 
-    const response = await ai.models.generateContent({
-      model: MODEL,
-      contents: [{ role: 'user', parts: [videoPart, { text: buildPrompt(input) }] }],
-      config: { responseMimeType: 'application/json', responseSchema: RESPONSE_SCHEMA, temperature: 0.2 },
-    });
-    return JSON.parse(response.text ?? '{}') as RawResult;
+    const tried: string[] = [];
+    for (const model of [MODEL, ...MODELS.filter((m) => m !== MODEL)]) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: [{ role: 'user', parts: [videoPart, { text: buildPrompt(input) }] }],
+          config: { responseMimeType: 'application/json', responseSchema: RESPONSE_SCHEMA, temperature: 0.2 },
+        });
+        MODEL = model; // 성공한 모델을 다음부터 먼저 사용
+        return JSON.parse(response.text ?? '{}') as RawResult;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        tried.push(`${model}: ${msg.slice(0, 160)}`);
+        if (!isModelProblem(msg)) throw err;
+      }
+    }
+    throw new Error(`사용 가능한 Gemini 모델이 없습니다. ${tried.join(' / ')}`);
   } finally {
     // 업로드한 영상은 분석 후 바로 삭제
     if (uploadedName) await ai.files.delete({ name: uploadedName }).catch(() => {});
@@ -193,7 +209,7 @@ async function main() {
         job.status = 'error';
         const msg = err instanceof Error ? err.message : String(err);
         job.error = /fetch failed|ENOTFOUND|ECONNRESET|ETIMEDOUT/i.test(msg) ? `Gemini 서버에 연결하지 못했습니다 (${msg}). 잠시 후 다시 시도하세요.`
-          : /API key not valid|PERMISSION_DENIED|API_KEY/i.test(msg) ? 'Gemini가 API 키를 거부했습니다. AI Studio Settings → Secrets의 GEMINI_API_KEY 설정을 확인하세요.'
+          : /API key not valid|PERMISSION_DENIED|API_KEY/i.test(msg) ? `Gemini가 API 키를 거부했습니다 (사용 중인 키: ${keySource()}). aistudio.google.com/apikey에서 새 키를 만들어 Secrets의 MY_GEMINI_KEY에 넣으세요.`
           : /quota|RESOURCE_EXHAUSTED|429/i.test(msg) ? 'Gemini 무료 사용량을 초과했습니다. 1분 뒤 또는 내일 다시 시도하세요.'
           : /INVALID_ARGUMENT|not supported|private/i.test(msg) && youtubeUrl ? 'YouTube 영상을 읽지 못했습니다. 공개 영상인지, 주소가 맞는지 확인하세요 (비공개·일부공개·연령 제한 영상은 불가).'
           : msg;
@@ -233,18 +249,76 @@ async function main() {
         res.status(400).json({ error: err instanceof Error ? err.message : '처리 중 오류가 발생했습니다.' });
       }
     };
-  app.get('/api/offsite/status', (_req, res) => res.json({ db: store.kind }));
+  app.get('/api/offsite/status', (_req, res) => res.json({ db: store.kind, reason: store.kind === 'memory' ? storeReason : '' }));
+
+  // 상태 점검 페이지: 각 외부 API가 실제로 응답하는지 확인 (주소창에 /status)
+  app.get('/status', async (_req, res) => {
+    const rows: [string, boolean, string][] = [];
+    const t = (ms: number) => AbortSignal.timeout(ms);
+    // Gemini
+    if (!geminiKey()) rows.push(['Gemini (콘텐츠 GEO)', false, 'Gemini 키 없음 (MY_GEMINI_KEY, GEMINI_API_KEY 모두 없음)']);
+    else {
+      const ai = new GoogleGenAI({ apiKey: geminiKey() });
+      rows.push(['Gemini 키 출처', true, keySource()]);
+      for (const m of MODELS) {
+        try {
+          const r = await ai.models.generateContent({ model: m, contents: '1+1=? 숫자만', config: { abortSignal: t(20_000) } });
+          rows.push([`Gemini · ${m}`, true, `응답: ${(r.text ?? '').trim().slice(0, 20)}`]);
+        } catch (e) { rows.push([`Gemini · ${m}`, false, (e instanceof Error ? e.message : String(e)).slice(0, 300)]); }
+      }
+    }
+    // YouTube
+    const yk = process.env.YOUTUBE_API_KEY;
+    if (!yk) rows.push(['YouTube Data API (오프사이트)', false, 'YOUTUBE_API_KEY 없음']);
+    else {
+      try {
+        const r = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=id&id=dQw4w9WgXcQ&key=${encodeURIComponent(yk)}`, { signal: t(10_000) });
+        const body = await r.text();
+        rows.push(['YouTube Data API (오프사이트)', r.ok, r.ok ? '정상' : `${r.status} ${body.slice(0, 300)}`]);
+      } catch (e) { rows.push(['YouTube Data API (오프사이트)', false, String(e).slice(0, 200)]); }
+    }
+    // 위키백과·뉴스
+    for (const [name, url] of [['위키백과 API (오프사이트)', 'https://ko.wikipedia.org/w/api.php?action=query&format=json&titles=%EC%82%BC%EC%84%B1%EC%A0%84%EC%9E%90'], ['GDELT 뉴스 API (오프사이트)', 'https://api.gdeltproject.org/api/v2/doc/doc?mode=artlist&format=json&maxrecords=1&timespan=1week&query=samsung']] as const) {
+      try {
+        const r = await fetch(url, { signal: t(15_000), headers: { 'User-Agent': 'GEO-diagnosis/1.0' } });
+        rows.push([name, r.ok, r.ok ? '정상' : `${r.status}`]);
+      } catch (e) { rows.push([name, false, String(e).slice(0, 200)]); }
+    }
+    rows.push(['저장소 (Supabase)', store.kind === 'supabase', store.kind === 'supabase' ? 'Supabase 연결됨' : `임시 저장(메모리) 사용 중 — ${storeReason || '원인 미상'}`]);
+    const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+    res.type('html').send(`<!doctype html><meta charset="utf-8"><title>상태 점검</title><body style="background:#000;color:#eee;font-family:sans-serif;padding:32px"><h2>GEO 진단 사이트 상태 점검</h2><table style="border-collapse:collapse;font-size:14px">${rows.map(([n, ok, d]) => `<tr><td style="padding:8px 16px 8px 0;white-space:nowrap">${ok ? '✅' : '❌'} ${esc(n)}</td><td style="padding:8px 0;color:${ok ? '#9f9' : '#f9a'}">${esc(d)}</td></tr>`).join('')}</table><p style="color:#888;font-size:12px">현재 영상 분석 모델: ${esc(MODEL)} · 이 화면을 캡처해서 보내면 원인을 바로 알 수 있음</p></body>`);
+  });
   app.get('/api/offsite/projects', wrap(async (_req, res) => res.json(await store.listProjects())));
   app.post('/api/offsite/projects', wrap(async (req, res) => res.json(await store.saveProject(cleanProject(req.body ?? {})))));
   app.delete('/api/offsite/projects/:id', wrap(async (req, res) => { await store.deleteProject(String(req.params.id)); res.json({ ok: true }); }));
   app.get('/api/offsite/projects/:id/runs', wrap(async (req, res) => res.json(await store.listRuns(String(req.params.id)))));
   app.post('/api/offsite/projects/:id/runs', wrap(async (req, res) => res.json(await store.addRun(String(req.params.id), cleanRun(req.body ?? {})))));
   app.get('/api/offsite/projects/:id/presence', wrap(async (req, res) => res.json(await store.listPresence(String(req.params.id)))));
+  // 자동 진단은 최대 1~2분 걸려 중간 서버가 연결을 끊을 수 있으므로, 작업 번호를 먼저 돌려주고 화면이 결과를 확인하는 방식
+  const presenceJobs = new Map<string, { status: 'running' | 'done' | 'error'; result?: unknown; error?: string; createdAt: number }>();
   app.post('/api/offsite/projects/:id/presence', wrap(async (req, res) => {
     const project = (await store.listProjects()).find((p) => p.id === String(req.params.id));
-    if (!project) throw new Error('프로젝트를 찾을 수 없습니다.');
-    res.json(await store.addPresence(await runPresence(project)));
+    if (!project) throw new Error('프로젝트를 찾을 수 없습니다. 새로고침 후 프로젝트를 다시 만들어 주세요.');
+    const id = randomUUID();
+    const job: { status: 'running' | 'done' | 'error'; result?: unknown; error?: string; createdAt: number } = { status: 'running', createdAt: Date.now() };
+    presenceJobs.set(id, job);
+    for (const [k, j] of presenceJobs) if (Date.now() - j.createdAt > 3_600_000) presenceJobs.delete(k);
+    res.status(202).json({ jobId: id });
+    (async () => {
+      try {
+        job.result = await store.addPresence(await runPresence(project));
+        job.status = 'done';
+      } catch (err) {
+        job.status = 'error';
+        job.error = err instanceof Error ? err.message : String(err);
+      }
+    })();
   }));
+  app.get('/api/offsite/presence-jobs/:id', (req, res) => {
+    const job = presenceJobs.get(String(req.params.id));
+    if (!job) return res.status(404).json({ error: '진단 작업을 찾을 수 없습니다 (서버가 재시작됨). 다시 실행해 주세요.' });
+    res.json({ status: job.status, result: job.result, error: job.error });
+  });
   app.get('/api/offsite/presence-status', (_req, res) => res.json({ youtube: !!process.env.YOUTUBE_API_KEY }));
   app.delete('/api/offsite/runs/:id', wrap(async (req, res) => { await store.deleteRun(String(req.params.id)); res.json({ ok: true }); }));
 
@@ -258,7 +332,7 @@ async function main() {
     app.use((_req, res) => res.sendFile(path.join(dist, 'index.html')));
   }
 
-  app.listen(PORT, '0.0.0.0', () => console.log(`GEO 진단 서버 실행: http://localhost:${PORT} (model: ${MODEL})`));
+  app.listen(PORT, '0.0.0.0', () => console.log(`GEO 진단 서버 실행: http://localhost:${PORT} (models: ${MODELS.join(', ')})`));
 }
 
 main();
